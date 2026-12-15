@@ -9,7 +9,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 resvg = { version = "=0.51.0", default-features = false, features = ["system-fonts", "raster-images"] }
-rustler = "0.38"
+rustler = "0.39"
 svgtypes = "0.16"
 flate2 = "1"
 
