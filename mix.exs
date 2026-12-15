@@ -35,7 +35,7 @@ defmodule ElixirResvg.MixProject do
       deps: [
         {:ex_doc, "~> 0.38", only: :dev, runtime: false},
         {:rustler, "~> 0.38.0", optional: true, runtime: false},
-        {:rustler_precompiled, "~> 0.8.4", runtime: false}
+        {:rustler_precompiled, "~> 0.10.1", runtime: false}
       ],
       package: [
         licenses: ["MIT"],
