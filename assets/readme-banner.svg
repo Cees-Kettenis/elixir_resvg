@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="264" viewBox="0 0 1200 264" role="img" aria-labelledby="title desc">
+  <title id="title">ElixirResvg</title>
+  <desc id="desc">A violet mountain landscape at sunset changes from editable vector curves on the left into pixels on the right.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#271950"/><stop offset="1" stop-color="#8653b2"/>
+    </linearGradient>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fff2b7"/><stop offset="1" stop-color="#ff866f"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M0 24V0H24" fill="none" stroke="#f7deff" stroke-opacity=".17"/>
+    </pattern>
+    <clipPath id="frame"><rect width="1200" height="264" rx="24"/></clipPath>
+    <path id="spark" fill="#fff1db" d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="264" fill="url(#sky)"/>
+    <path fill="url(#grid)" d="M0 0H600V264H0Z"/>
+    <path fill="#e8beff" opacity=".3" d="M0 136Q98 108 208 140T429 134T600 118H732V108H840V96H912V108H960V120H1080V96H1152V84H1200V264H0Z"/>
+    <g id="sun" fill="url(#light)">
+      <path d="M600 36a90 90 0 0 0 0 180h24v-12h24v-12h12v-12h12v-12h12v-24h12v-36h-12V84h-12V72h-12V60h-12V48h-24V36Z"/>
+    </g>
+    <g id="stars">
+      <use href="#spark" x="89" y="54"/><use href="#spark" x="396" y="85"/>
+      <use href="#spark" x="468" y="30"/><use href="#spark" x="740" y="59"/>
+      <path fill="#ffdaab" d="M804 24h6v6h-6zM936 60h12v12h-12zM1092 24h8v8h-8zM1032 84h6v6h-6z"/>
+      <path fill="#bba9ff" d="M852 72h12v12h-12zM972 12h6v6h-6zM1152 48h12v12h-12z"/>
+    </g>
+    <path id="far" fill="#b985e2" d="M0 204Q90 162 206 193T415 178T600 144H648V132H696V120H744V132H768V144H804V156H900V144H936V132H960V120H1008V108H1044V132H1092V144H1200V264H0Z"/>
+    <path id="ridge" fill="#7749be" d="M0 162C112 162 148 84 264 84S484 222 600 222H648V204H684V192H720V180H756V168H792V144H816V132H840V108H864V96H900V120H924V132H948V156H984V168H1080V156H1152V132H1200V264H0Z"/>
+    <path fill="#392371" d="M0 214Q84 234 204 186T420 201T600 228H744V216H780V204H816V192H888V204H972V180H1020V156H1068V144H1116V120H1152V108H1200V264H0Z"/>
+    <path fill="#201943" d="M0 235C188 235 225 127 355 182S503 244 600 244H840V228H924V216H1020V204H1080V192H1140V168H1200V264H0Z"/>
+    <g fill="none" stroke="#82f6e6" stroke-width="3">
+      <path d="M0 162C112 162 148 84 264 84S484 222 600 222"/>
+      <path d="M148 84H380M484 222H600" stroke-width="2"/>
+      <g fill="#251a4e">
+        <circle cx="148" cy="84" r="5"/><circle cx="380" cy="84" r="5"/><circle cx="484" cy="222" r="5"/>
+        <rect x="257" y="77" width="14" height="14"/><rect x="593" y="215" width="14" height="14"/>
+      </g>
+    </g>
+    <path fill="#88f7eb" d="M624 216h12v12h-12zM648 204h12v12h-12zM672 192h12v12h-12zM696 180h12v12h-12z"/>
+  </g>
+</svg>

@@ -30,6 +30,13 @@ jobs:
       - run: cargo fmt --manifest-path native/elixir_resvg/Cargo.toml --check
       - run: cargo clippy --manifest-path native/elixir_resvg/Cargo.toml --locked --all-targets -- -D warnings
       - run: mix test --warnings-as-errors
+      - name: Build the guides and API reference
+        if: runner.os == 'Linux'
+        env:
+          MIX_ENV: dev
+        run: |
+          mix deps.get --check-locked
+          mix docs --warnings-as-errors
       - name: Compare with upstream SVG fixtures
         if: runner.os == 'Linux'
         run: |

@@ -1,5 +1,6 @@
 defmodule ElixirResvgTest do
   use ExUnit.Case, async: true
+  doctest ElixirResvg
 
   defp svg(body, width \\ 20, height \\ 10) do
     ~s|<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}">#{body}</svg>|

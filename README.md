@@ -1,152 +1,72 @@
+![A vector sunset turning into pixels](assets/readme-banner.svg)
+
 # ElixirResvg
 
-Render SVG and SVGZ to PNG, measure drawings and export individual elements.
-The package version matches [Rust resvg](https://github.com/linebender/resvg).
-Version 0.51.0 uses resvg and usvg 0.51.0.
+[![CI](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml)
+[![Elixir 1.17+](https://img.shields.io/badge/Elixir-1.17%2B-663399)](https://elixir-lang.org/)
+[![resvg 0.51.0](https://img.shields.io/badge/resvg-0.51.0-34495e)](https://github.com/linebender/resvg/releases/tag/v0.51.0)
+[![MIT license](https://img.shields.io/badge/license-MIT-14806b)](https://github.com/Cees-Kettenis/elixir_resvg/blob/main/LICENSE)
+
+Render SVG and SVGZ to PNG directly in Elixir with [resvg](https://github.com/linebender/resvg).
+You can turn a chart into a thumbnail, measure a label, or export one icon
+from a larger drawing. The renderer runs inside the BEAM and accepts binaries
+or files.
+
+[User guide](docs/README.md) · [Releases](https://github.com/Cees-Kettenis/elixir_resvg/releases) · [Contributing](CONTRIBUTING.md)
 
 ## Installation
 
-Add the GitHub release to your dependencies and run `mix deps.get`.
+Add ElixirResvg to `deps` in `mix.exs` and run `mix deps.get`.
 
 ```elixir
 {:elixir_resvg, github: "Cees-Kettenis/elixir_resvg", tag: "v0.51.0"}
 ```
 
-Git dependencies build from source. They require Elixir 1.17 or later, Rust with Cargo and a platform
-linker. The development toolchain uses Rust 1.98.0. Packaged builds with
-precompiled assets target x86-64 Linux (glibc), Intel macOS and x64 Windows
-(MSVC). Set `ELIXIR_RESVG_BUILD=1` before compilation to build from source.
+The Git dependency compiles from source. Use Elixir 1.17 or later, Rust with
+Cargo and a platform linker. See the [installation guide](docs/README.md)
+for precompiled builds on Linux, Intel macOS and Windows.
 
-## Render and measure
+## Render your first PNG
+
+Paste this into `iex -S mix` to write a 400 × 200 image.
 
 ```elixir
 svg = """
-<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50">
-  <rect id="bar" x="10" y="5" width="80" height="40" fill="#194e70"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">
+  <rect width="100" height="50" rx="8" fill="#271950"/>
+  <circle id="sun" cx="50" cy="25" r="16" fill="#ffbd83"/>
 </svg>
 """
 
 {:ok, png} = ElixirResvg.render(svg, width: 400)
-File.write!("bar.png", png)
-
-{:ok, %{x: 10.0, y: 5.0, width: 80.0, height: 40.0}} =
-  ElixirResvg.bounds(svg, "bar")
-
-{:ok, cropped} = ElixirResvg.render(svg, export_id: "bar")
+File.write!("sunset.png", png)
 ```
 
-The PNG is 400 × 200 pixels. The cropped image is 80 × 40. Pass an ID
-without the leading hash. Use `render_file/2` to read from disk.
-
-| Function | Result |
-| --- | --- |
-| `bounds(svg, id, opts)` | Absolute stroke bounds for a named element |
-| `drawing_bounds(svg, opts)` | Drawing bounds including filter regions |
-| `query_bbox(path, opts)` | Drawing bounds from a file |
-| `nodes(svg, opts)` | Named elements in drawing order, including nested elements |
-
-These return `{:ok, value}` on success. Missing bounds give `{:ok, nil}`.
-Bounds use SVG coordinates before output scaling. Omit output options when
-measuring. For a missing export ID, rendering returns `{:error, :node_not_found}`.
-
-## Rendering options
-
-- `width` or `height` scales proportionally. Set both to fit within a box.
-  Dimensions take precedence over `zoom`. Output dimensions round up.
-  `dpi` defaults to 96 and affects physical units.
-- `background` accepts CSS colors such as `"red"` and `"#194e70"`.
-  The default is transparent.
-- `export_id` isolates a node. Set `export_area_page: true` to retain
-  its position on the full canvas. To crop the whole drawing, use
-  `export_area_drawing: true` without an ID.
-- `style_sheet` accepts CSS text. `languages` selects content with
-  `systemLanguage` and defaults to `["en"]`.
-- `shape_rendering` accepts `:geometric_precision`, `:crisp_edges` or
-  `:optimize_speed`. `text_rendering` accepts `:optimize_legibility`,
-  `:geometric_precision` or `:optimize_speed`.
-- `image_rendering` accepts `:optimize_quality`, `:optimize_speed`,
-  `:smooth`, `:high_quality`, `:crisp_edges` and `:pixelated`.
-
-The [upstream renderer](https://github.com/linebender/resvg/blob/v0.51.0/CHANGELOG.md)
-handles linear-light gradients and masks, SVG 2 symbols, path lengths,
-inline text paths, variable font weights, filters and blending. At very
-small sizes, some strokes can disappear on one- or two-pixel-high canvases.
-
-## Fonts
-
-System fonts are indexed on first use. Use `fonts: :none` to omit text.
-For consistent results, reuse a database of supplied fonts across calls
-and processes in the same VM.
+The same SVG can supply a separate icon. Use its ID to get the original
+bounds and render just the circle against a transparent background.
 
 ```elixir
-{:ok, fonts} = ElixirResvg.font_database([File.read!("MyFont.ttf")])
-{:ok, png} = ElixirResvg.render(svg, fonts: fonts)
+{:ok, %{x: 34.0, y: 9.0, width: 32.0, height: 32.0}} =
+  ElixirResvg.bounds(svg, "sun")
+
+{:ok, icon} = ElixirResvg.render(svg, export_id: "sun", width: 64)
+File.write!("sun.png", icon)
 ```
 
-Alternatively, use `init_fontdb/1` with `font_files`, `font_dirs` and
-`skip_system_fonts: true`. Pass the result as `fontdb: db`. The database
-takes precedence over font paths and generic family mappings. Inspect
-faces with `list_fonts(fontdb: db)`.
+## Guides
 
-Use `font_family` and `font_size` for text without a specified family or
-size. Map generic families with `serif_family`, `sans_serif_family`,
-`monospace_family`, `cursive_family` and `fantasy_family`. Missing fonts
-can cause text to disappear.
-
-## Migrating from resvg_nif
-
-Use `alias ElixirResvg, as: Resvg` to keep the existing function calls.
-These functions return string error messages. The rendering functions
-retain the original wrapper's integer sizing before scaling.
-
-| Function | Success |
+| Task | Guide |
 | --- | --- |
-| `svg_to_png(input_path, output_path, opts)` | `:ok` |
-| `svg_string_to_png(svg, output_path, opts)` | `:ok` |
-| `svg_string_to_png_binary(svg, opts)` | `{:ok, png_binary}` |
-| `svg_string_to_png_buffer(svg, opts)` | `{:ok, byte_list}` |
-| `init_fontdb(opts)` | `{:ok, reference}` |
-| `list_fonts(opts)` | `{:ok, face_descriptions}` |
-| `query_all(input_path, opts)` | List of top-level `ElixirResvg.Native.Node` structs |
+| Resize a drawing, apply CSS or change the background | [Rendering](docs/rendering.md) |
+| Inspect IDs, measure content or crop a single element | [Measurements and exports](docs/measurement.md) |
+| Use the same fonts on a laptop and a server | [Fonts and text](docs/fonts.md) |
+| Resolve local images, handle errors or set limits | [Resources and errors](docs/resources.md) |
+| Switch an existing application from `resvg_nif` | [Migration](docs/migration.md) |
 
-Options are keyword lists. Unknown and duplicate keys return errors.
-The newer renderer can change pixels and text metrics. Rebuild font
-handles with this package and update any fully qualified struct names.
-
-## Input and resource limits
-
-Use UTF-8 SVG or gzip-compressed SVGZ. By default, `render/2` and
-`render_file/2` reject document type declarations and external image
-lookups. Embed images as data URLs or supply a trusted `resources_dir`.
-For shared assets, set `resources_root` to an ancestor that contains both
-the base directory and the images. Use directories that untrusted users
-cannot modify. Absolute image paths and network requests are disabled.
-
-The compatibility functions allow document type declarations and skip
-unavailable images. File-based compatibility calls and `query_bbox/2`
-use the input directory for relative images. Override these defaults with
-`allow_dtd: false` and `skip_missing_images: false` for strict handling.
-
-The canvas defaults to at most 16,777,216 pixels. Set `max_pixels` to
-change it. Neither side can exceed 32,768 pixels. `max_depth` defaults to
-128 and accepts 1 through 1024. SVGZ decompression is limited to 64 MiB
-per document. These limits do not bound total native memory or CPU time.
-The renderer runs inside the BEAM. Isolate untrusted workloads in a
-separate OS process with resource limits.
-
-## Development
-
-Run `mix deps.get` and `mix test`. For upgrades, update the Mix and Cargo
-versions and the exact resvg dependency together. Refresh the Cargo lockfile.
-Linux CI compares the wrapper with the matching upstream CLI and SVG fixtures.
-To run the same check locally, pass the CLI and upstream test directory to
-`mix run scripts/parity.exs /path/to/resvg /path/to/crates/resvg/tests`.
-
-CI builds the three native archives and a Hex package with SHA-256 checksums.
-Before publishing the package, attach the unchanged native archives to the
-matching GitHub release under `v<version>` and verify a clean install.
+For untrusted input, review the [resource limits](docs/resources.md) before deployment.
 
 ## License
 
-[MIT](LICENSE). The compatibility API, font database reuse and PNG transfer
-adapt code from [Mrdotb's resvg_nif](https://github.com/mrdotb/resvg_nif/tree/v0.6.0).
+[MIT](https://github.com/Cees-Kettenis/elixir_resvg/blob/main/LICENSE).
+The compatibility API, font database reuse and PNG transfer adapt code from
+[Mrdotb's resvg_nif](https://github.com/mrdotb/resvg_nif/tree/v0.6.0).

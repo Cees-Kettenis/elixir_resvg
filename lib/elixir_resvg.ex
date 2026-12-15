@@ -1,6 +1,21 @@
 defmodule ElixirResvg do
-  @external_resource "README.md"
-  @moduledoc File.read!("README.md")
+  @moduledoc """
+  Renders SVG and SVGZ binaries to PNG and measures elements in SVG coordinates.
+
+  Start with `render/2` for a binary or `render_file/2` for a path. Use
+  `bounds/3` to measure an element and `drawing_bounds/2` for the whole drawing.
+
+  ## Example
+
+      iex> svg = ~s|<svg width="8" height="4"><rect id="box" width="6" height="3"/></svg>|
+      iex> {:ok, png} = ElixirResvg.render(svg, width: 80)
+      iex> binary_part(png, 0, 4)
+      <<137, "PNG">>
+      iex> ElixirResvg.bounds(svg, "box")
+      {:ok, %{x: 0.0, y: 0.0, width: 6.0, height: 3.0}}
+
+  See the [rendering guide](rendering.html) and [resource limits](resources.html).
+  """
 
   alias ElixirResvg.{Native, Options}
 
