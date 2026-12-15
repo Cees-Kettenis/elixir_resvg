@@ -11,11 +11,13 @@ The Rust toolchain version is in [the tool versions file](https://github.com/Cee
 ```bash
 git switch -c my-change
 mix deps.get
+export ELIXIR_RESVG_BUILD=true
 mix test
 ```
 
-The first test run builds the native library. For an interactive session,
-run `iex -S mix` and try `ElixirResvg.nodes(File.read!("assets/readme-banner.svg"))`.
+Keep the environment variable set while editing Rust so tests build your
+local changes. After switching modes, run `mix clean` before testing again.
+For an interactive session, run `iex -S mix` and try `ElixirResvg.nodes(File.read!("assets/readme-banner.svg"))`.
 
 ## Where to make a change
 
@@ -69,7 +71,20 @@ actual output in your pull request. Note which platforms you tested.
 
 Keep the Mix version, native crate version and exact resvg pin aligned.
 Refresh the Cargo lockfile, check upstream changes and update the changelog.
-CI tests the three targets, builds the native archives and assembles a
-package with their checksums. Use artifacts from the same commit. Attach
-the unchanged archives to the matching GitHub release and verify a clean
-install before publishing the package to Hex.
+Push a new `v<version>` tag. GitHub Actions tests Linux, macOS and
+Windows, then creates a GitHub release with the three native archives.
+
+After the release is available, generate the checksums in a source build.
+
+```bash
+ELIXIR_RESVG_BUILD=true mix compile --force
+ELIXIR_RESVG_BUILD=true mix rustler_precompiled.download ElixirResvg.Native --all --print
+unset ELIXIR_RESVG_BUILD
+mix clean
+mix test --warnings-as-errors
+mix hex.build
+```
+
+Compare the three checksums with the GitHub release digests and commit
+`checksum-Elixir.ElixirResvg.Native.exs`. Verify a clean install from the
+package before publishing to Hex. Keep the published native archives unchanged.

@@ -2,39 +2,30 @@
 
 ## Installation
 
-For a source build, add the [Git dependency](https://github.com/Cees-Kettenis/elixir_resvg#installation).
-You need Rust with Cargo and a linker on the build machine. CI uses Rust
-1.98.0. At runtime the application loads a native library. It does not
-launch a browser or a separate `resvg` command.
-
-For a build without a Rust toolchain, download `elixir_resvg-0.51.0.tar`
-and `SHA256SUMS` from the [GitHub release](https://github.com/Cees-Kettenis/elixir_resvg/releases/tag/v0.51.0).
-Verify the archive against the checksum list. From your application root,
-unpack the Mix package into a dedicated directory.
-
-```bash
-mkdir -p vendor/elixir_resvg
-tar -xOf elixir_resvg-0.51.0.tar contents.tar.gz | tar -xz -C vendor/elixir_resvg
-```
-
-Use the unpacked package as a path dependency and run `mix deps.get`.
+Add ElixirResvg to your application's dependencies. Use Elixir 1.17 or later.
 
 ```elixir
-{:elixir_resvg, path: "vendor/elixir_resvg"}
+{:elixir_resvg, github: "Cees-Kettenis/elixir_resvg", tag: "v0.51.0"}
 ```
 
-During compilation the package downloads the matching native archive from
-GitHub Releases and verifies its SHA-256 checksum. The build machine needs
-access to GitHub or a populated RustlerPrecompiled cache.
+Run `mix deps.get` and `mix compile`. During compilation, RustlerPrecompiled
+downloads the matching library from [GitHub Releases](https://github.com/Cees-Kettenis/elixir_resvg/releases),
+checks its SHA-256 digest against the bundled checksums and caches the archive.
+The build machine needs access to GitHub or a populated cache. Rendering runs
+inside the BEAM and needs neither a network connection nor a Rust toolchain.
 
 | Platform | Precompiled target |
 | --- | --- |
-| Linux with glibc | `x86_64-unknown-linux-gnu` |
+| Linux with glibc 2.35+ | `x86_64-unknown-linux-gnu` |
 | macOS on Intel | `x86_64-apple-darwin` |
 | Windows with MSVC | `x86_64-pc-windows-msvc` |
 
-For a local build of the packaged source, set `ELIXIR_RESVG_BUILD=1` before
-compiling. Recompile the dependency when switching build modes.
+### Building from source
+
+To compile the Rust code yourself, install Rust, Cargo and a platform linker.
+Add `{:rustler, "~> 0.38.0", runtime: false}` to your application's dependencies,
+run `mix deps.get` and set `ELIXIR_RESVG_BUILD=true` before compilation.
+Run `mix deps.compile elixir_resvg --force` when switching build modes.
 
 ## Choose an operation
 

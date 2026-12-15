@@ -34,16 +34,15 @@ defmodule ElixirResvg.MixProject do
       description: "Render SVG to PNG and measure SVG elements in memory with Rust resvg.",
       deps: [
         {:ex_doc, "~> 0.38", only: :dev, runtime: false},
-        {:rustler, "~> 0.38.0", runtime: false},
+        {:rustler, "~> 0.38.0", optional: true, runtime: false},
         {:rustler_precompiled, "~> 0.8.4", runtime: false}
       ],
       package: [
         licenses: ["MIT"],
         links: %{"GitHub" => @source_url, "resvg" => "https://github.com/linebender/resvg"},
-        files:
-          ~w(lib native/elixir_resvg/src native/elixir_resvg/Cargo.toml
-                  native/elixir_resvg/Cargo.lock mix.exs README.md LICENSE CONTRIBUTING.md CHANGELOG.md docs assets) ++
-            Path.wildcard("checksum-*.exs") ++ Path.wildcard("precompiled_url.txt")
+        files: ~w(lib native/elixir_resvg/src native/elixir_resvg/Cargo.toml
+                  native/elixir_resvg/Cargo.lock mix.exs checksum-Elixir.ElixirResvg.Native.exs
+                  README.md LICENSE CONTRIBUTING.md CHANGELOG.md docs assets)
       ]
     ]
   end

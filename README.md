@@ -22,9 +22,9 @@ Add ElixirResvg to `deps` in `mix.exs` and run `mix deps.get`.
 {:elixir_resvg, github: "Cees-Kettenis/elixir_resvg", tag: "v0.51.0"}
 ```
 
-The Git dependency compiles from source. Use Elixir 1.17 or later, Rust with
-Cargo and a platform linker. See the [installation guide](docs/README.md)
-for precompiled builds on Linux, Intel macOS and Windows.
+Use Elixir 1.17 or later. When Mix compiles the dependency, it downloads
+and verifies a prebuilt library for x86-64 Linux (glibc 2.35+), Intel macOS
+or x64 Windows. You can [install it](docs/README.md) without Rust or Cargo.
 
 ## Render your first PNG
 

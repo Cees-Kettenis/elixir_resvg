@@ -6,6 +6,7 @@ permissions:
 
 jobs:
   test:
+    if: github.ref_type != 'tag' || github.event.created
     strategy:
       fail-fast: false
       matrix:
@@ -13,6 +14,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       MIX_ENV: test
+      ELIXIR_RESVG_BUILD: "true"
     steps:
       - uses: actions/checkout@v6
       - uses: erlef/setup-beam@v1
@@ -46,8 +48,7 @@ jobs:
           curl -fsSL "https://codeload.github.com/linebender/resvg/tar.gz/refs/tags/v$version" |
             tar -xz -C tmp/spec --strip-components=4 "resvg-$version/crates/resvg/tests"
           mix run scripts/parity.exs tmp/cli/bin/resvg tmp/spec
-      - run: mix hex.build
-      - run: mix run --no-start scripts/precompile.exs archive
+      - run: mix run --no-start scripts/precompile.exs
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.os }}
@@ -55,31 +56,59 @@ jobs:
           if-no-files-found: error
 
   package:
-    needs: test
-    runs-on: ubuntu-24.04
+    if: github.ref_type != 'tag'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     env:
       MIX_ENV: test
-      RUSTLER_PRECOMPILED_GLOBAL_CACHE_PATH: ${{ github.workspace }}/tmp/artifacts
     steps:
       - uses: actions/checkout@v6
       - uses: erlef/setup-beam@v1
         with:
           otp-version: '29'
           elixir-version: '1.20'
+      - run: mix deps.get --check-locked
+      - name: Check whether the version has been released
+        id: version
+        shell: bash
+        run: |
+          version=$(mix run --no-compile --no-start -e 'IO.write(Mix.Project.config()[:version])')
+          git ls-remote --tags origin "refs/tags/v$version" > tags.txt
+          if test -s tags.txt; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test the published binary
+        if: steps.version.outputs.released == 'true'
+        run: mix test --warnings-as-errors
+      - run: mix hex.build
+        if: steps.version.outputs.released == 'true' && runner.os == 'Linux'
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.released == 'true' && runner.os == 'Linux'
+        with:
+          name: package
+          path: elixir_resvg-*.tar
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
       - uses: actions/download-artifact@v8
         with:
           pattern: native-*
           path: tmp/artifacts
           merge-multiple: true
-      - run: mix deps.get --check-locked
-      - run: mix run --no-compile --no-start scripts/precompile.exs prepare "${{ github.repository }}"
-      - run: mix test --warnings-as-errors
-      - run: mix hex.build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: package
-          path: |
-            elixir_resvg-*.tar
-            checksum-Elixir.ElixirResvg.Native.exs
-            precompiled_url.txt
-          if-no-files-found: error
+      - name: Publish the three tested archives for a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archives=(tmp/artifacts/*elixir_resvg-"$GITHUB_REF_NAME"-nif-*.tar.gz)
+          test "${#archives[@]}" -eq 3
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --generate-notes "${archives[@]}"
