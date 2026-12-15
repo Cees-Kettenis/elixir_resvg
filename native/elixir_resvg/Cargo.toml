@@ -1,0 +1,17 @@
+[package]
+name = "elixir_resvg"
+version = "0.51.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+resvg = { version = "=0.51.0", default-features = false, features = ["system-fonts", "raster-images"] }
+rustler = "0.38"
+svgtypes = "0.16"
+flate2 = "1"
+
+[profile.release]
+lto = "thin"

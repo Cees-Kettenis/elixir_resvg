@@ -1,0 +1,78 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29'
+          elixir-version: '1.20'
+      - name: Install Rust
+        shell: bash
+        run: |
+          version=$(awk '$1 == "rust" { print $2 }' .tool-versions | tr -d '\r')
+          rustup toolchain install "$version" --profile minimal --component rustfmt --component clippy
+          rustup override set "$version"
+      - run: mix deps.get --check-locked
+      - run: mix format --check-formatted
+      - run: cargo fmt --manifest-path native/elixir_resvg/Cargo.toml --check
+      - run: cargo clippy --manifest-path native/elixir_resvg/Cargo.toml --locked --all-targets -- -D warnings
+      - run: mix test --warnings-as-errors
+      - name: Compare with upstream SVG fixtures
+        if: runner.os == 'Linux'
+        run: |
+          version=$(mix run --no-compile -e 'IO.write(Mix.Project.config()[:version])')
+          cargo install resvg --locked --version "=$version" --root tmp/cli
+          mkdir -p tmp/spec
+          curl -fsSL "https://codeload.github.com/linebender/resvg/tar.gz/refs/tags/v$version" |
+            tar -xz -C tmp/spec --strip-components=4 "resvg-$version/crates/resvg/tests"
+          mix run scripts/parity.exs tmp/cli/bin/resvg tmp/spec
+      - run: mix hex.build
+      - run: mix run --no-start scripts/precompile.exs archive
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.os }}
+          path: tmp/artifacts/*.tar.gz
+          if-no-files-found: error
+
+  package:
+    needs: test
+    runs-on: ubuntu-24.04
+    env:
+      MIX_ENV: test
+      RUSTLER_PRECOMPILED_GLOBAL_CACHE_PATH: ${{ github.workspace }}/tmp/artifacts
+    steps:
+      - uses: actions/checkout@v6
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '29'
+          elixir-version: '1.20'
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: native-*
+          path: tmp/artifacts
+          merge-multiple: true
+      - run: mix deps.get --check-locked
+      - run: mix run --no-compile --no-start scripts/precompile.exs prepare "${{ github.repository }}"
+      - run: mix test --warnings-as-errors
+      - run: mix hex.build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: |
+            elixir_resvg-*.tar
+            checksum-Elixir.ElixirResvg.Native.exs
+            precompiled_url.txt
+          if-no-files-found: error

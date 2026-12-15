@@ -1,0 +1,12 @@
+/_build/
+/deps/
+/doc/
+/cover/
+/tmp/
+/priv/native/
+/native/*/target/
+/elixir_resvg-*.tar
+/erl_crash.dump
+
+/precompiled_url.txt
+/checksum-Elixir.ElixirResvg.Native.exs
