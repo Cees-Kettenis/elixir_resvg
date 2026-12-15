@@ -162,6 +162,7 @@ defmodule ElixirResvg.ParityTest do
     opts = [skip_system_fonts: true, font_files: [@font]]
     assert {:ok, []} = Resvg.list_fonts(skip_system_fonts: true)
     assert {:ok, [face]} = Resvg.list_fonts(opts)
+    assert String.starts_with?(face, @font <> ": ")
     assert face =~ "Triangle"
 
     assert {:ok, [^face]} =

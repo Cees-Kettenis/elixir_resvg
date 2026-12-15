@@ -144,6 +144,9 @@ fn list_fonts(fonts: Term) -> Result<Vec<String>, rustler::Atom> {
                 fontdb::Source::File(path) => path.to_string_lossy().into_owned(),
                 _ => "<memory>".to_string(),
             };
+            // Match Elixir paths when fontdb appends a filename during directory scans.
+            #[cfg(windows)]
+            let path = path.replace('\\', "/");
             let names = face
                 .families
                 .iter()
