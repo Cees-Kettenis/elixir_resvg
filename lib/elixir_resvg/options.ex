@@ -81,7 +81,8 @@ defmodule ElixirResvg.Options do
   ]
   defstruct @defaults
 
-  @font_keys ~w(font_files font_dirs serif_family sans_serif_family cursive_family fantasy_family monospace_family)a
+  @families ~w(serif_family sans_serif_family cursive_family fantasy_family monospace_family)a
+  @font_keys [:font_files, :font_dirs | @families]
   @output_keys ~w(width height zoom background max_pixels export_id export_area_drawing export_area_page)a
   @shape %{
     optimize_speed: "optimizeSpeed",
@@ -105,7 +106,7 @@ defmodule ElixirResvg.Options do
   @doc false
   def prepare(options, mode, defaults \\ []) do
     with true <- Keyword.keyword?(options),
-         {:ok, pairs} <- Keyword.validate(options, Keyword.keys(@defaults)),
+         {:ok, pairs} <- Keyword.validate(options, keys(mode)),
          true <- mode != :bounds or not Enum.any?(@output_keys, &Keyword.has_key?(pairs, &1)),
          true <- Enum.all?(pairs, &valid?/1),
          opts = struct!(__MODULE__, Keyword.merge(defaults, pairs)),
@@ -153,6 +154,13 @@ defmodule ElixirResvg.Options do
         {:ok, opts.fonts}
     end
   end
+
+  defp keys(:image), do: [:max_pixels]
+  defp keys(:families), do: @families
+  defp keys(:parse), do: Keyword.keys(@defaults) -- (@output_keys -- [:width, :height])
+  defp keys(:document), do: @output_keys
+  defp keys(:document_query), do: []
+  defp keys(_), do: Keyword.keys(@defaults)
 
   defp valid?({:fonts, v}), do: v in [:system, :none] or is_reference(v)
   defp valid?({:fontdb, v}), do: is_reference(v)

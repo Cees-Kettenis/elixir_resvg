@@ -27,6 +27,20 @@ defmodule ElixirResvg.Native do
     force_build: System.get_env("ELIXIR_RESVG_BUILD") in ["1", "true"]
 
   def render(_svg, _fonts, _parse, _output, _legacy_size), do: :erlang.nif_error(:nif_not_loaded)
+  def parse_svg(_svg, _fonts, _parse), do: {:error, :document_unavailable}
+  def is_document(_ref), do: :erlang.nif_error(:nif_not_loaded)
+  def render_image(_svg, _fonts, _parse, _output), do: {:error, :image_unavailable}
+  def render_rgb(_svg, _fonts, _parse, _output), do: {:error, :rgb_unavailable}
+  def render_rgba(_svg, _fonts, _parse, _output), do: {:error, :rgba_unavailable}
+
+  def prepare_path(_path), do: :erlang.nif_error(:nif_not_loaded)
+
+  def draw(_width, _height, _commands, _background, _max_pixels, _format),
+    do: :erlang.nif_error(:nif_not_loaded)
+
+  def image_new(_data, _max_pixels), do: :erlang.nif_error(:nif_not_loaded)
+  def image_op(_image, _operation), do: :erlang.nif_error(:nif_not_loaded)
+
   def bounds(_svg, _id, _fonts, _opts), do: :erlang.nif_error(:nif_not_loaded)
   def nodes(_svg, _fonts, _opts, _recursive), do: :erlang.nif_error(:nif_not_loaded)
   def font_database(_data, _opts), do: :erlang.nif_error(:nif_not_loaded)

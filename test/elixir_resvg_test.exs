@@ -26,6 +26,41 @@ defmodule ElixirResvgTest do
     assert pixel(blank) == <<0, 0, 0, 0>>
   end
 
+  test "returns straight RGBA in row order, including transparent pixels" do
+    input =
+      svg(
+        """
+        <rect width="1" height="1" fill="red" fill-opacity="0.5"/>
+        <rect x="1" width="1" height="1" fill="lime"/>
+        <rect y="1" width="1" height="1" fill="blue"/>
+        """,
+        2,
+        2
+      )
+
+    assert {:ok, %{width: 2, height: 2, data: data}} =
+             Task.async(fn -> ElixirResvg.render_rgba(input) end) |> Task.await()
+
+    assert data == <<255, 0, 0, 128, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0>>
+  end
+
+  test "matches PNG channels, element sizing, backgrounds and canvas limits" do
+    input = svg(~s|<rect id="r" x="3" width="2" height="2" fill="#bc7633" opacity="0.4"/>|)
+    options = [export_id: "r", width: 1]
+    assert {:ok, png} = ElixirResvg.render(input, options)
+    assert {:ok, %{width: 1, height: 1, data: data}} = ElixirResvg.render_rgba(input, options)
+    assert data == pixel(png)
+
+    assert {:ok, %{width: 9, height: 5, data: pixels}} =
+             ElixirResvg.render_rgba(:zlib.gzip(svg("")), width: 9, background: "#112233")
+
+    assert pixels == :binary.copy(<<17, 34, 51, 255>>, 45)
+    assert {:error, :image_too_large} = ElixirResvg.render_rgba(input, max_pixels: 199)
+
+    assert {:error, :external_image} =
+             ElixirResvg.render_rgba(svg(~s|<image href="test.png" width="1" height="1"/>|))
+  end
+
   test "scales proportionally and fits inside the more restrictive dimension" do
     image = svg("")
     assert size(ElixirResvg.render(image)) == {20, 10}
@@ -126,6 +161,7 @@ defmodule ElixirResvgTest do
           [other: true]
         ] do
       assert {:error, :invalid_options} = ElixirResvg.render(svg(""), opts)
+      assert {:error, :invalid_options} = ElixirResvg.render_rgba(svg(""), opts)
     end
 
     assert {:error, :invalid_options} = ElixirResvg.bounds(svg(""), "r", width: 2)

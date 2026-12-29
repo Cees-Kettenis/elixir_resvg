@@ -4,10 +4,11 @@
 
 [![CI](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml)
 [![Elixir 1.17+](https://img.shields.io/badge/Elixir-1.17%2B-663399)](https://elixir-lang.org/)
+[![elixir_resvg 0.51.2](https://img.shields.io/badge/elixir__resvg-0.51.2-663399)](https://hex.pm/packages/elixir_resvg/0.51.2)
 [![resvg 0.51.0](https://img.shields.io/badge/resvg-0.51.0-34495e)](https://github.com/linebender/resvg/releases/tag/v0.51.0)
 [![MIT license](https://img.shields.io/badge/license-MIT-14806b)](https://github.com/Cees-Kettenis/elixir_resvg/blob/main/LICENSE)
 
-Render SVG and SVGZ to PNG directly in Elixir with [resvg](https://github.com/linebender/resvg).
+Render SVG and SVGZ to PNG or raw pixels in Elixir with [resvg](https://github.com/linebender/resvg).
 You can turn a chart into a thumbnail, measure a label, or export one icon
 from a larger drawing. The renderer runs inside the BEAM and accepts binaries
 or files.
@@ -19,7 +20,7 @@ or files.
 Add ElixirResvg to `deps` in `mix.exs` and run `mix deps.get`.
 
 ```elixir
-{:elixir_resvg, github: "Cees-Kettenis/elixir_resvg", tag: "v0.51.0"}
+{:elixir_resvg, "~> 0.51.2"}
 ```
 
 Use Elixir 1.17 or later. When Mix compiles the dependency, it downloads
@@ -58,6 +59,7 @@ File.write!("sun.png", icon)
 | Task | Guide |
 | --- | --- |
 | Resize a drawing, apply CSS or change the background | [Rendering](docs/rendering.md) |
+| Reuse an SVG, draw glyphs or process pixels | [Native graphics](docs/graphics.md) |
 | Inspect IDs, measure content or crop a single element | [Measurements and exports](docs/measurement.md) |
 | Use the same fonts on a laptop and a server | [Fonts and text](docs/fonts.md) |
 | Resolve local images, handle errors or set limits | [Resources and errors](docs/resources.md) |

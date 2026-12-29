@@ -54,9 +54,9 @@ Update the relevant guide when public behavior changes.
 
 ## Compare against Rust resvg
 
-For a renderer change, use the CLI and fixtures from the same version as
-the package. With the upstream repository checked out at its matching tag,
-run the comparison on Linux.
+Use the CLI and fixtures matching the pinned Rust `resvg` version. For
+ElixirResvg 0.51.2, check out upstream tag `v0.51.0` and run the comparison
+on Linux.
 
 ```bash
 cargo install resvg --locked --version '=0.51.0' --root tmp/cli
@@ -69,10 +69,13 @@ actual output in your pull request. Note which platforms you tested.
 
 ## Prepare a release
 
-Keep the Mix version, native crate version and exact resvg pin aligned.
-Refresh the Cargo lockfile, check upstream changes and update the changelog.
-Push a new `v<version>` tag. GitHub Actions tests Linux, macOS and
-Windows, then creates a GitHub release with the three native archives.
+Keep the Mix package and the `elixir_resvg` native crate at the same version.
+For a wrapper release, leave `@resvg_version` and the exact `resvg` dependency
+in Cargo.toml unchanged. When upgrading the engine, update both pins together.
+Refresh the Cargo lockfile and update the changelog.
+
+Push a new `v<version>` tag using the package version. GitHub Actions tests
+Linux, macOS and Windows, then creates a GitHub release with the three native archives.
 
 After the release is available, generate the checksums in a source build.
 

@@ -1,14 +1,56 @@
+mod canvas;
 mod fonts;
+mod glyph;
+mod image;
 mod input;
+mod output;
+
+use output::{encode_png, rgba_binary};
 
 use input::{ParseOptions, parse};
 use resvg::{tiny_skia, usvg};
-use rustler::{Atom, Binary, Env, NifMap, NifStruct, OwnedBinary, Term};
+use rustler::{Atom, Binary, Encoder, Env, NifMap, NifStruct, ResourceArc, Term};
 
 rustler::atoms! {
     system, none, invalid_fonts, invalid_svg, invalid_encoding, invalid_options, external_image,
     image_too_large, allocation_failed, png_encoding_failed, invalid_background, svgz_too_large,
     node_not_found, empty_drawing
+}
+
+struct Document(usvg::Tree);
+
+#[rustler::resource_impl]
+impl rustler::Resource for Document {}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn parse_svg<'a>(
+    env: Env<'a>,
+    svg: Binary<'a>,
+    fonts: Term<'a>,
+    opts: ParseOptions,
+) -> Result<Term<'a>, Atom> {
+    Ok(ResourceArc::new(Document(parse(svg, fonts, opts)?)).encode(env))
+}
+
+#[rustler::nif]
+fn is_document(value: Term) -> bool {
+    value.decode::<ResourceArc<Document>>().is_ok()
+}
+
+fn with_tree<T>(
+    svg: Term,
+    fonts: Term,
+    opts: ParseOptions,
+    use_tree: impl FnOnce(&usvg::Tree) -> Result<T, Atom>,
+) -> Result<T, Atom> {
+    if let Ok(data) = svg.decode::<Binary>() {
+        use_tree(&parse(data, fonts, opts)?)
+    } else {
+        let doc = svg
+            .decode::<ResourceArc<Document>>()
+            .map_err(|_| invalid_svg())?;
+        use_tree(&doc.0)
+    }
 }
 
 type Bounds = (f32, f32, f32, f32);
@@ -19,19 +61,20 @@ fn coords(r: usvg::Rect) -> Bounds {
 
 #[rustler::nif(schedule = "DirtyCpu")]
 fn bounds(
-    svg: Binary,
+    svg: Term,
     id: Option<String>,
     fonts: Term,
     opts: ParseOptions,
 ) -> Result<Option<Bounds>, Atom> {
-    let tree = parse(svg, fonts, opts)?;
-    Ok(match id {
-        Some(id) => tree
-            .node_by_id(&id)
-            .and_then(|node| node.abs_stroke_bounding_box()),
-        None => tree.root().abs_layer_bounding_box().map(|r| r.to_rect()),
-    }
-    .map(coords))
+    with_tree(svg, fonts, opts, |tree| {
+        Ok(match id {
+            Some(id) => tree
+                .node_by_id(&id)
+                .and_then(|node| node.abs_stroke_bounding_box()),
+            None => tree.root().abs_layer_bounding_box().map(|r| r.to_rect()),
+        }
+        .map(coords))
+    })
 }
 
 #[derive(NifStruct)]
@@ -78,11 +121,12 @@ fn collect(group: &usvg::Group, recursive: bool, nodes: &mut Vec<Node>) {
 }
 
 #[rustler::nif(schedule = "DirtyCpu")]
-fn nodes(svg: Binary, fonts: Term, opts: ParseOptions, recursive: bool) -> Result<Vec<Node>, Atom> {
-    let tree = parse(svg, fonts, opts)?;
-    let mut result = Vec::new();
-    collect(tree.root(), recursive, &mut result);
-    Ok(result)
+fn nodes(svg: Term, fonts: Term, opts: ParseOptions, recursive: bool) -> Result<Vec<Node>, Atom> {
+    with_tree(svg, fonts, opts, |tree| {
+        let mut result = Vec::new();
+        collect(tree.root(), recursive, &mut result);
+        Ok(result)
+    })
 }
 
 #[derive(NifMap)]
@@ -127,19 +171,92 @@ fn find_node<'a>(group: &'a usvg::Group, id: &str) -> Option<(&'a usvg::Node, us
 #[rustler::nif(schedule = "DirtyCpu")]
 fn render<'a>(
     env: Env<'a>,
-    svg: Binary<'a>,
+    svg: Term<'a>,
     fonts: Term<'a>,
     opts: ParseOptions,
     out: Output,
     legacy_size: bool,
 ) -> Result<Binary<'a>, Atom> {
-    let background = out
-        .background
-        .as_deref()
-        .map(str::parse::<svgtypes::Color>)
+    let canvas = render_canvas(svg, fonts, opts, out, legacy_size)?;
+    encode_png(env, canvas)
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn render_rgba<'a>(
+    env: Env<'a>,
+    svg: Term<'a>,
+    fonts: Term<'a>,
+    opts: ParseOptions,
+    out: Output,
+) -> Result<(u32, u32, Binary<'a>), Atom> {
+    let canvas = render_canvas(svg, fonts, opts, out, false)?;
+    let (width, height) = (canvas.width(), canvas.height());
+    Ok((width, height, rgba_binary(env, canvas)))
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn render_rgb<'a>(
+    env: Env<'a>,
+    svg: Term<'a>,
+    fonts: Term<'a>,
+    opts: ParseOptions,
+    out: Output,
+) -> Result<output::Rgb<'a>, Atom> {
+    let canvas = render_canvas(svg, fonts, opts, out, false)?;
+    output::split_rgb(env, &canvas)
+}
+
+#[rustler::nif(schedule = "DirtyCpu")]
+fn render_image<'a>(
+    env: Env<'a>,
+    svg: Term<'a>,
+    fonts: Term<'a>,
+    opts: ParseOptions,
+    out: Output,
+) -> Result<Term<'a>, Atom> {
+    Ok(image::handle(
+        env,
+        render_canvas(svg, fonts, opts, out, false)?,
+    ))
+}
+
+fn background_color(value: Option<&str>) -> Result<Option<tiny_skia::Color>, Atom> {
+    value
+        .map(|text| {
+            let c: svgtypes::Color = text.parse().map_err(|_| invalid_background())?;
+            Ok(tiny_skia::Color::from_rgba8(
+                c.red, c.green, c.blue, c.alpha,
+            ))
+        })
         .transpose()
-        .map_err(|_| invalid_background())?;
-    let tree = parse(svg, fonts, opts)?;
+}
+
+fn check_size(width: u32, height: u32, max_pixels: u64) -> Result<(), Atom> {
+    if width > 32768 || height > 32768 || u64::from(width) * u64::from(height) > max_pixels {
+        return Err(image_too_large());
+    }
+    Ok(())
+}
+
+fn render_canvas(
+    svg: Term,
+    fonts: Term,
+    opts: ParseOptions,
+    out: Output,
+    legacy_size: bool,
+) -> Result<tiny_skia::Pixmap, Atom> {
+    let background = background_color(out.background.as_deref())?;
+    with_tree(svg, fonts, opts, |tree| {
+        paint_tree(tree, out, background, legacy_size)
+    })
+}
+
+fn paint_tree(
+    tree: &usvg::Tree,
+    out: Output,
+    background: Option<tiny_skia::Color>,
+    legacy_size: bool,
+) -> Result<tiny_skia::Pixmap, Atom> {
     let mut size = tree.size();
     let mut origin = (0.0, 0.0);
     let mut selected = None;
@@ -183,21 +300,13 @@ fn render<'a>(
         let y = pixels(size.height()).min(out.height.unwrap_or(u32::MAX));
         (x, y, scale as f32, scale as f32)
     };
-    if x > 32768
-        || y > 32768
-        || u64::from(x) * u64::from(y) > out.max_pixels
-        || !sx.is_finite()
-        || !sy.is_finite()
-        || sx <= 0.0
-        || sy <= 0.0
-    {
+    check_size(x, y, out.max_pixels)?;
+    if !sx.is_finite() || !sy.is_finite() || sx <= 0.0 || sy <= 0.0 {
         return Err(image_too_large());
     }
     let mut canvas = tiny_skia::Pixmap::new(x, y).ok_or_else(allocation_failed)?;
     if let Some(c) = background {
-        canvas.fill(tiny_skia::Color::from_rgba8(
-            c.red, c.green, c.blue, c.alpha,
-        ));
+        canvas.fill(c);
     }
     let transform = tiny_skia::Transform::from_scale(sx, sy).pre_translate(-origin.0, -origin.1);
     if let Some((node, parent, bbox)) = selected {
@@ -208,13 +317,9 @@ fn render<'a>(
             .pre_translate(bbox.x(), bbox.y());
         resvg::render_node(node, ts, &mut canvas.as_mut()).ok_or_else(empty_drawing)?;
     } else {
-        resvg::render(&tree, transform, &mut canvas.as_mut());
+        resvg::render(tree, transform, &mut canvas.as_mut());
     }
-    // Binary transfer adapted from mrdotb/resvg_nif (MIT).
-    let png = canvas.encode_png().map_err(|_| png_encoding_failed())?;
-    let mut binary = OwnedBinary::new(png.len()).ok_or_else(allocation_failed)?;
-    binary.as_mut_slice().copy_from_slice(&png);
-    Ok(binary.release(env))
+    Ok(canvas)
 }
 
 rustler::init!("Elixir.ElixirResvg.Native");

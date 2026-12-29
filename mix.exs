@@ -1,13 +1,15 @@
 defmodule ElixirResvg.MixProject do
   use Mix.Project
 
-  @version "0.51.0"
+  @version "0.51.2"
+  @resvg_version "0.51.0"
   @source_url "https://github.com/Cees-Kettenis/elixir_resvg"
 
   def project do
     [
       app: :elixir_resvg,
       version: @version,
+      resvg_version: @resvg_version,
       source_url: @source_url,
       elixir: "~> 1.17",
       name: "ElixirResvg",
@@ -19,6 +21,7 @@ defmodule ElixirResvg.MixProject do
           "README.md",
           {:"docs/README.md", [filename: "guides"]},
           "docs/rendering.md",
+          "docs/graphics.md",
           "docs/measurement.md",
           "docs/fonts.md",
           "docs/resources.md",
@@ -31,7 +34,8 @@ defmodule ElixirResvg.MixProject do
           Project: ["CONTRIBUTING.md", "CHANGELOG.md"]
         ]
       ],
-      description: "Render SVG to PNG and measure SVG elements in memory with Rust resvg.",
+      description:
+        "Render SVG to PNG or raw pixels, measure elements and draw on a canvas with Rust resvg #{@resvg_version}.",
       deps: [
         {:ex_doc, "~> 0.38", only: :dev, runtime: false},
         {:rustler, "~> 0.38.0", optional: true, runtime: false},

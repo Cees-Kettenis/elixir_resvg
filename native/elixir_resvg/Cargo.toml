@@ -1,6 +1,6 @@
 [package]
 name = "elixir_resvg"
-version = "0.51.0"
+version = "0.51.2"
 edition = "2024"
 publish = false
 
@@ -12,6 +12,8 @@ resvg = { version = "=0.51.0", default-features = false, features = ["system-fon
 rustler = "0.38"
 svgtypes = "0.16"
 flate2 = "1"
+png = "0.18"
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 
 [profile.release]
 lto = "thin"

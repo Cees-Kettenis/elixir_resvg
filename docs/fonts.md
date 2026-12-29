@@ -22,7 +22,12 @@ svg = """
 ```
 
 This database contains only the supplied fonts. Its first family is the
-fallback. Share the returned reference across calls and processes within
+default serif fallback. Use `ElixirResvg.font_database(bytes, sans_serif_family: "Inter")`
+to map generic families without staging font files. The second argument
+accepts `serif_family`, `sans_serif_family`, `monospace_family`, `cursive_family`
+and `fantasy_family`. Filesystem options are rejected.
+
+Share the returned reference across calls and processes within
 the same BEAM instance. Recreate it after a restart.
 
 ## Load files or directories

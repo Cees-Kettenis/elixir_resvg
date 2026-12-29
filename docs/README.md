@@ -5,7 +5,7 @@
 Add ElixirResvg to your application's dependencies. Use Elixir 1.17 or later.
 
 ```elixir
-{:elixir_resvg, github: "Cees-Kettenis/elixir_resvg", tag: "v0.51.0"}
+{:elixir_resvg, "~> 0.51.2"}
 ```
 
 Run `mix deps.get` and `mix compile`. During compilation, RustlerPrecompiled
@@ -29,9 +29,17 @@ Run `mix deps.compile elixir_resvg --force` when switching build modes.
 
 ## Choose an operation
 
+ElixirResvg 0.51.2 uses the Rust resvg 0.51.0 engine. Both precompiled and
+source builds support [reusable drawings and images](graphics.md).
+
 | Starting point | Function | Returns on success |
 | --- | --- | --- |
 | SVG or SVGZ bytes | `ElixirResvg.render/2` | `{:ok, png}` |
+| SVG or SVGZ bytes | `ElixirResvg.render_rgba/2` | `{:ok, %{width: w, height: h, data: rgba}}` |
+| Repeated SVG exports | `ElixirResvg.parse/2` | `{:ok, document}` |
+| Separate color and alpha | `ElixirResvg.render_rgb/2` | `{:ok, %{width: w, height: h, rgb: rgb, alpha: alpha}}` |
+| Drawing commands | `ElixirResvg.Canvas.render/4` | `{:ok, png}` or a requested pixel format or native image |
+| PNG or JPEG bytes | `ElixirResvg.Image.decode/2` | `{:ok, image}` |
 | A file path | `ElixirResvg.render_file/2` | `{:ok, png}` |
 | An element ID | `ElixirResvg.bounds/3` | `{:ok, box}` or `{:ok, nil}` |
 | A whole drawing | `ElixirResvg.drawing_bounds/2` | `{:ok, box}` or `{:ok, nil}` |

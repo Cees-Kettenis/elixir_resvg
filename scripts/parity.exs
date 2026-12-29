@@ -1,7 +1,7 @@
 # Compare the wrapper with a separate build of the matching resvg CLI.
 [executable, suite] = System.argv()
 cli = Path.expand(executable)
-version = Mix.Project.config()[:version]
+version = Mix.Project.config()[:resvg_version]
 {reported, 0} = System.cmd(cli, ["--version"])
 ^version = String.trim(reported)
 

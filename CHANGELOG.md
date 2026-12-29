@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.51.2
+
+ElixirResvg adds new drawing and image APIs while keeping
+[resvg and usvg 0.51.0](https://github.com/linebender/resvg/releases/tag/v0.51.0).
+
+- Render straight-alpha RGBA or packed RGB with a separate optional alpha plane.
+- Parse an SVG once and reuse it for measurements and exports.
+- Draw paths, glyphs and images in one canvas call and reuse prepared paths.
+- Decode PNG and JPEG images, resize, crop, mask and composite them in memory.
+- Map generic font families when loading fonts from binaries.
+- Reduce copying when returning PNG and RGBA binaries to Elixir.
+
 ## 0.51.0
 
 First release, built with [resvg and usvg 0.51.0](https://github.com/linebender/resvg/releases/tag/v0.51.0).

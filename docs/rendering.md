@@ -42,6 +42,70 @@ Fractional dimensions round up after scaling. For predictable sizing,
 give the root SVG a `viewBox` or explicit dimensions. Drawings without a
 `viewBox` can use the requested size as a viewport for percentage lengths.
 
+## Read individual pixels
+
+Use `render_rgba/2` to get the pixels directly. This skips PNG compression
+and decoding.
+
+```elixir
+svg = ~s|<svg width="2" height="1"><rect width="1" height="1" fill="red"/></svg>|
+{:ok, %{width: 2, height: 1, data: rgba}} = ElixirResvg.render_rgba(svg)
+<<255, 0, 0, 255, 0, 0, 0, 0>> = rgba
+```
+
+The binary holds four bytes per pixel in red, green, blue, alpha order.
+Each row runs left to right with no padding, starting at the top. Colours use
+straight alpha. A half-transparent red pixel has red 255 and alpha 128.
+The same sizing, background and [resource limits](resources.md) apply to
+both output formats. Each returned RGBA binary occupies `4 * width * height` bytes.
+
+## Draw without SVG
+
+See [output formats and reusable images](graphics.md#choose-the-output) for PNG,
+RGBA, RGB with optional alpha, and native image output.
+
+Use `ElixirResvg.Canvas.render/4` when you already have paths and pixels.
+It draws a batch of commands in order with tiny-skia, without creating or
+parsing SVG.
+
+```elixir
+alias ElixirResvg.Canvas
+
+triangle = [{:move_to, 0, 0}, {:line_to, 40, 0}, {:line_to, 20, 32}, :close]
+ink = {35, 48, 85, 255}
+mark = [{:fill, triangle, {80, 180, 220, 255}, :nonzero}, {:stroke, triangle, ink, 2}]
+
+commands = [
+  {:transform, {1, 0, 0, 1, 8, 8}, mark},
+  {:clip, [{:rect, 56, 8, 20, 32}], :nonzero,
+   [{:transform, {1, 0, 0, 1, 56, 8}, mark}]}
+]
+
+{:ok, png} = Canvas.render(104, 48, commands, background: "white")
+{:ok, pixels} = Canvas.render(104, 48, commands, format: :rgba)
+{:ok, copy} = Canvas.render(104, 48, [{:image, pixels, :nearest}])
+```
+
+Coordinates start at the top left in pixels, with y increasing downwards.
+Colors are `{red, green, blue, alpha}` with each channel in `0..255`.
+The default background is transparent.
+
+| Command | Effect |
+| --- | --- |
+| `{:fill, path, color, rule}` | Fill with the `:nonzero` or `:even_odd` winding rule. |
+| `{:stroke, path, color, width}` | Draw a solid line with positive width, butt caps and miter joins. |
+| `{:glyph, path, matrix, color}` | Position a [prepared outline](graphics.md#repeat-a-glyph) using nonzero winding. |
+| `{:image, pixels, sampling}` | Draw a native image or straight-alpha RGBA map at the origin with `:nearest`, `:bilinear` or `:bicubic` sampling. |
+| `{:transform, {a, b, c, d, e, f}, commands}` | Map each point to `{a*x + c*y + e, b*x + d*y + f}` within the nested commands. |
+| `{:clip, path, rule, commands}` | Intersect the current clip with the path for the nested commands. |
+
+Start a path with `{:move_to, x, y}` or `{:rect, x, y, width, height}`.
+Rectangles use positive dimensions. Add lines, quadratic curves
+(`{:quad_to, cx, cy, x, y}`) or cubic curves
+(`{:cubic_to, cx1, cy1, cx2, cy2, x, y}`). Use `:close` to join the start
+and end of a contour. For text, supply glyph outlines as paths.
+See [resources and errors](resources.md) for canvas limits.
+
 ## Rendering hints
 
 The first value in each row is the default. These hints apply when the SVG

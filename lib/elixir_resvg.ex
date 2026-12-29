@@ -1,6 +1,8 @@
 defmodule ElixirResvg do
   @moduledoc """
-  Renders SVG and SVGZ binaries to PNG and measures elements in SVG coordinates.
+  Renders SVG and SVGZ binaries to PNG or RGBA and measures elements in SVG coordinates.
+
+  For paths, pixel images and clipping commands, see `ElixirResvg.Canvas`.
 
   Start with `render/2` for a binary or `render_file/2` for a path. Use
   `bounds/3` to measure an element and `drawing_bounds/2` for the whole drawing.
@@ -24,6 +26,15 @@ defmodule ElixirResvg do
   @type fonts :: :system | :none | reference()
   @type png_buffer :: [0..255]
   @type png_binary :: binary()
+  @opaque document :: reference()
+  @type source :: binary() | document()
+  @type rgb :: %{
+          width: pos_integer(),
+          height: pos_integer(),
+          rgb: binary(),
+          alpha: binary() | nil
+        }
+  @type rgba :: %{width: pos_integer(), height: pos_integer(), data: binary()}
   @type option :: {atom(), term()}
   @type error ::
           :invalid_svg
@@ -42,15 +53,66 @@ defmodule ElixirResvg do
   @typep result(value) :: {:ok, value} | {:error, error()}
   @typep message :: {:error, String.t()}
 
-  @doc "Renders an SVG or SVGZ binary. Set :export_id to isolate one element."
-  @spec render(binary(), Options.resvg_options()) :: result(png_binary())
+  @doc """
+  Parses SVG or SVGZ once for repeated rendering and geometry queries.
+
+  Pass fonts, stylesheet, DPI and file access options here. Width and height
+  set the fallback viewport for documents without intrinsic dimensions.
+  Subsequent calls can select an output size or export area independently.
+  """
+  @spec parse(binary(), Options.resvg_options()) ::
+          result(document()) | {:error, :document_unavailable}
+  def parse(svg, options \\ []) do
+    with true <- is_binary(svg),
+         {:ok, opts} <- Options.prepare(options, :parse),
+         {:ok, fonts} <- Options.fonts(opts) do
+      atoms(Native.parse_svg(svg, fonts, opts))
+    else
+      false -> {:error, :invalid_svg}
+      error -> atoms(error)
+    end
+  end
+
+  @doc "Renders SVG bytes or a parsed document. Set :export_id to isolate one element."
+  @spec render(source(), Options.resvg_options()) :: result(png_binary())
   def render(svg, options \\ []), do: atoms(render_binary(svg, options, [], :current))
 
-  defp render_binary(svg, options, defaults, sizing) do
-    with :ok <- validate_svg(svg),
-         {:ok, opts} <- Options.prepare(options, :render, defaults),
-         {:ok, fonts} <- Options.fonts(opts) do
-      Native.render(svg, fonts, opts, opts, sizing == :legacy)
+  @doc """
+  Renders SVG bytes or a parsed document to straight-alpha RGBA pixels.
+
+  Uses the same options and canvas limits as `render/2`. The data contains
+  four bytes per pixel in red, green, blue, alpha order. Rows run from top
+  to bottom with no padding.
+  """
+  @spec render_rgba(source(), Options.resvg_options()) ::
+          result(rgba()) | {:error, :rgba_unavailable}
+  def render_rgba(svg, options \\ []) do
+    with {:ok, {width, height, data}} <- atoms(render_binary(svg, options, [], :rgba)) do
+      {:ok, %{width: width, height: height, data: data}}
+    end
+  end
+
+  @doc """
+  Renders directly to packed RGB and a separate 8-bit alpha mask.
+  Opaque output has `alpha: nil`. Both planes use top-to-bottom row order.
+  """
+  @spec render_rgb(source(), Options.resvg_options()) ::
+          result(rgb()) | {:error, :rgb_unavailable}
+  def render_rgb(svg, options \\ []), do: atoms(render_binary(svg, options, [], :rgb))
+
+  @doc "Renders SVG bytes or a parsed document directly into a reusable native image."
+  @spec render_image(source(), Options.resvg_options()) ::
+          result(ElixirResvg.Image.t()) | {:error, :image_unavailable}
+  def render_image(svg, options \\ []), do: atoms(render_binary(svg, options, [], :image))
+
+  defp render_binary(svg, options, defaults, mode) do
+    with {:ok, opts, fonts} <- prepare_source(svg, options, :render, defaults) do
+      case mode do
+        :image -> Native.render_image(svg, fonts, opts, opts)
+        :rgb -> Native.render_rgb(svg, fonts, opts, opts)
+        :rgba -> Native.render_rgba(svg, fonts, opts, opts)
+        _ -> Native.render(svg, fonts, opts, opts, mode == :legacy)
+      end
     end
   end
 
@@ -62,7 +124,7 @@ defmodule ElixirResvg do
   end
 
   @doc "Returns absolute stroke bounds before scaling, or {:ok, nil} for a missing element."
-  @spec bounds(binary(), String.t(), Options.resvg_options()) ::
+  @spec bounds(source(), String.t(), Options.resvg_options()) ::
           result(box() | nil) | {:error, :invalid_id}
   def bounds(svg, id, options \\ []) do
     if is_binary(id) and id != "" and String.valid?(id) do
@@ -73,37 +135,38 @@ defmodule ElixirResvg do
   end
 
   @doc "Measures the drawing, including strokes and filter regions, without rendering pixels."
-  @spec drawing_bounds(binary(), Options.resvg_options()) :: result(box() | nil)
+  @spec drawing_bounds(source(), Options.resvg_options()) :: result(box() | nil)
   def drawing_bounds(svg, options \\ []), do: atoms(measure(svg, nil, options, :bounds, []))
 
   defp measure(svg, id, options, mode, defaults) do
-    with :ok <- validate_svg(svg),
-         {:ok, opts} <- Options.prepare(options, mode, defaults),
-         {:ok, fonts} <- Options.fonts(opts),
+    with {:ok, opts, fonts} <- prepare_source(svg, options, mode, defaults),
          {:ok, {x, y, width, height}} <- Native.bounds(svg, id, fonts, opts) do
       {:ok, %{x: x, y: y, width: width, height: height}}
     end
   end
 
   @doc "Lists named elements in drawing order, including nested elements and layer bounds."
-  @spec nodes(binary(), Options.resvg_options()) :: result([Native.Node.t()])
+  @spec nodes(source(), Options.resvg_options()) :: result([Native.Node.t()])
   def nodes(svg, options \\ []), do: atoms(collect(svg, options, [], true))
 
   defp collect(svg, options, defaults, recursive) do
-    with :ok <- validate_svg(svg),
-         {:ok, opts} <- Options.prepare(options, :query, defaults),
-         {:ok, fonts} <- Options.fonts(opts) do
+    with {:ok, opts, fonts} <- prepare_source(svg, options, :query, defaults) do
       Native.nodes(svg, fonts, opts, recursive)
     end
   end
 
-  @doc "Builds a reusable database from TrueType or OpenType binaries, without system fonts."
-  @spec font_database([binary()]) :: {:ok, reference()} | {:error, :invalid_fonts}
-  def font_database(data) do
-    if font_list?(data) do
-      atoms(Native.font_database(data, %Options{skip_system_fonts: true}))
+  @doc """
+  Builds an in-memory font database without system fonts or filesystem access.
+  Accepts generic family mappings such as `sans_serif_family: "Inter"`.
+  """
+  @spec font_database([binary()], Options.resvg_options()) :: result(reference())
+  def font_database(data, options \\ []) do
+    with true <- font_list?(data),
+         {:ok, opts} <- Options.prepare(options, :families, skip_system_fonts: true) do
+      atoms(Native.font_database(data, opts))
     else
-      {:error, :invalid_fonts}
+      false -> {:error, :invalid_fonts}
+      error -> error
     end
   end
 
@@ -205,5 +268,23 @@ defmodule ElixirResvg do
   defp font_list?([]), do: true
   defp font_list?([font | rest]) when is_binary(font), do: font_list?(rest)
   defp font_list?(_), do: false
-  defp validate_svg(svg), do: if(is_binary(svg), do: :ok, else: {:error, :invalid_svg})
+
+  defp prepare_source(svg, options, mode, defaults) when is_binary(svg) do
+    with {:ok, opts} <- Options.prepare(options, mode, defaults),
+         {:ok, fonts} <- Options.fonts(opts),
+         do: {:ok, opts, fonts}
+  end
+
+  defp prepare_source(ref, options, mode, []) when is_reference(ref) do
+    if Native.is_document(ref) do
+      mode = if mode == :render, do: :document, else: :document_query
+      with {:ok, opts} <- Options.prepare(options, mode), do: {:ok, opts, :none}
+    else
+      {:error, :invalid_svg}
+    end
+  catch
+    :error, :nif_not_loaded -> {:error, :invalid_svg}
+  end
+
+  defp prepare_source(_, _, _, _), do: {:error, :invalid_svg}
 end

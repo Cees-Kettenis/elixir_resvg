@@ -42,7 +42,7 @@ jobs:
       - name: Compare with upstream SVG fixtures
         if: runner.os == 'Linux'
         run: |
-          version=$(mix run --no-compile -e 'IO.write(Mix.Project.config()[:version])')
+          version=$(mix run --no-compile --no-start -e 'IO.write(Mix.Project.config()[:resvg_version])')
           cargo install resvg --locked --version "=$version" --root tmp/cli
           mkdir -p tmp/spec
           curl -fsSL "https://codeload.github.com/linebender/resvg/tar.gz/refs/tags/v$version" |
