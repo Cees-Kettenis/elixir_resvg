@@ -10,7 +10,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+        include:
+          - {os: ubuntu-24.04, target: x86_64-unknown-linux-gnu}
+          - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu}
+          - {os: macos-15-intel, target: x86_64-apple-darwin}
+          - {os: macos-15, target: aarch64-apple-darwin}
+          - {os: windows-2025, target: x86_64-pc-windows-msvc}
+          - {os: windows-2025, target: x86_64-pc-windows-gnu}
     runs-on: ${{ matrix.os }}
     env:
       MIX_ENV: test
@@ -25,6 +31,7 @@ jobs:
         shell: bash
         run: |
           version=$(awk '$1 == "rust" { print $2 }' .tool-versions | tr -d '\r')
+          version="$version-${{ matrix.target }}"
           rustup toolchain install "$version" --profile minimal --component rustfmt --component clippy
           rustup override set "$version"
       - run: mix deps.get --check-locked
@@ -33,14 +40,14 @@ jobs:
       - run: cargo clippy --manifest-path native/elixir_resvg/Cargo.toml --locked --all-targets -- -D warnings
       - run: mix test --warnings-as-errors
       - name: Build the guides and API reference
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-24.04'
         env:
           MIX_ENV: dev
         run: |
           mix deps.get --check-locked
           mix docs --warnings-as-errors
       - name: Compare with upstream SVG fixtures
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-24.04'
         run: |
           version=$(mix run --no-compile --no-start -e 'IO.write(Mix.Project.config()[:resvg_version])')
           cargo install resvg --locked --version "=$version" --root tmp/cli
@@ -48,10 +55,10 @@ jobs:
           curl -fsSL "https://codeload.github.com/linebender/resvg/tar.gz/refs/tags/v$version" |
             tar -xz -C tmp/spec --strip-components=4 "resvg-$version/crates/resvg/tests"
           mix run scripts/parity.exs tmp/cli/bin/resvg tmp/spec
-      - run: mix run --no-start scripts/precompile.exs
+      - run: mix run --no-start scripts/precompile.exs ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         with:
-          name: native-${{ matrix.os }}
+          name: native-${{ matrix.target }}
           path: tmp/artifacts/*.tar.gz
           if-no-files-found: error
 
@@ -60,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
     env:
       MIX_ENV: test
@@ -84,9 +91,9 @@ jobs:
         if: steps.version.outputs.released == 'true'
         run: mix test --warnings-as-errors
       - run: mix hex.build
-        if: steps.version.outputs.released == 'true' && runner.os == 'Linux'
+        if: steps.version.outputs.released == 'true' && matrix.os == 'ubuntu-24.04'
       - uses: actions/upload-artifact@v7
-        if: steps.version.outputs.released == 'true' && runner.os == 'Linux'
+        if: steps.version.outputs.released == 'true' && matrix.os == 'ubuntu-24.04'
         with:
           name: package
           path: elixir_resvg-*.tar
@@ -104,11 +111,12 @@ jobs:
           pattern: native-*
           path: tmp/artifacts
           merge-multiple: true
-      - name: Publish the three tested archives for a new version
+      - name: Publish the six tested archives for a new version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          shopt -s nullglob
           archives=(tmp/artifacts/*elixir_resvg-"$GITHUB_REF_NAME"-nif-*.tar.gz)
-          test "${#archives[@]}" -eq 3
+          test "${#archives[@]}" -eq 6
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --generate-notes "${archives[@]}"

@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Cees-Kettenis/elixir_resvg/actions/workflows/ci.yml)
 [![Elixir 1.17+](https://img.shields.io/badge/Elixir-1.17%2B-663399)](https://elixir-lang.org/)
-[![elixir_resvg 0.51.2](https://img.shields.io/badge/elixir__resvg-0.51.2-663399)](https://hex.pm/packages/elixir_resvg/0.51.2)
+[![elixir_resvg 0.51.3](https://img.shields.io/badge/elixir__resvg-0.51.3-663399)](https://hex.pm/packages/elixir_resvg/0.51.3)
 [![resvg 0.51.0](https://img.shields.io/badge/resvg-0.51.0-34495e)](https://github.com/linebender/resvg/releases/tag/v0.51.0)
 [![MIT license](https://img.shields.io/badge/license-MIT-14806b)](https://github.com/Cees-Kettenis/elixir_resvg/blob/main/LICENSE)
 
@@ -20,12 +20,13 @@ or files.
 Add ElixirResvg to `deps` in `mix.exs` and run `mix deps.get`.
 
 ```elixir
-{:elixir_resvg, "~> 0.51.2"}
+{:elixir_resvg, "~> 0.51.3"}
 ```
 
 Use Elixir 1.17 or later. When Mix compiles the dependency, it downloads
-and verifies a prebuilt library for x86-64 Linux (glibc 2.35+), Intel macOS
-or x64 Windows. You can [install it](docs/README.md) without Rust or Cargo.
+and verifies a prebuilt library for Linux (x86-64 or ARM64 with glibc),
+macOS (Intel or Apple Silicon) or x64 Windows (MSVC or GNU).
+See the [installation guide](docs/README.md) for the supported targets.
 
 ## Render your first PNG
 

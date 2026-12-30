@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.51.3
+
+- Add precompiled libraries for ARM64 Linux with glibc, Apple Silicon and
+  x64 Windows with GNU. The rendering API and resvg 0.51.0 are unchanged.
+
 ## 0.51.2
 
 ElixirResvg adds new drawing and image APIs while keeping

@@ -5,7 +5,7 @@
 Add ElixirResvg to your application's dependencies. Use Elixir 1.17 or later.
 
 ```elixir
-{:elixir_resvg, "~> 0.51.2"}
+{:elixir_resvg, "~> 0.51.3"}
 ```
 
 Run `mix deps.get` and `mix compile`. During compilation, RustlerPrecompiled
@@ -16,9 +16,14 @@ inside the BEAM and needs neither a network connection nor a Rust toolchain.
 
 | Platform | Precompiled target |
 | --- | --- |
-| Linux with glibc 2.35+ | `x86_64-unknown-linux-gnu` |
+| Linux on x86-64 with glibc 2.35+ | `x86_64-unknown-linux-gnu` |
+| Linux on ARM64 with glibc 2.35+ | `aarch64-unknown-linux-gnu` |
 | macOS on Intel | `x86_64-apple-darwin` |
-| Windows with MSVC | `x86_64-pc-windows-msvc` |
+| macOS on Apple Silicon | `aarch64-apple-darwin` |
+| Windows x64 with MSVC | `x86_64-pc-windows-msvc` |
+| Windows x64 with GNU | `x86_64-pc-windows-gnu` |
+
+Windows defaults to MSVC. Alpine Linux (musl) has no precompiled archive.
 
 ### Building from source
 
@@ -29,7 +34,7 @@ Run `mix deps.compile elixir_resvg --force` when switching build modes.
 
 ## Choose an operation
 
-ElixirResvg 0.51.2 uses the Rust resvg 0.51.0 engine. Both precompiled and
+ElixirResvg 0.51.3 uses the Rust resvg 0.51.0 engine. Both precompiled and
 source builds support [reusable drawings and images](graphics.md).
 
 | Starting point | Function | Returns on success |

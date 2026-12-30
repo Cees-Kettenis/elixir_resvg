@@ -55,7 +55,7 @@ Update the relevant guide when public behavior changes.
 ## Compare against Rust resvg
 
 Use the CLI and fixtures matching the pinned Rust `resvg` version. For
-ElixirResvg 0.51.2, check out upstream tag `v0.51.0` and run the comparison
+ElixirResvg 0.51.3, check out upstream tag `v0.51.0` and run the comparison
 on Linux.
 
 ```bash
@@ -75,7 +75,9 @@ in Cargo.toml unchanged. When upgrading the engine, update both pins together.
 Refresh the Cargo lockfile and update the changelog.
 
 Push a new `v<version>` tag using the package version. GitHub Actions tests
-Linux, macOS and Windows, then creates a GitHub release with the three native archives.
+all six targets on native runners, including both Rust toolchains on Windows.
+Each job packages the library it tested. The release job requires six archives
+whose names match the tag.
 
 After the release is available, generate the checksums in a source build.
 
@@ -88,6 +90,6 @@ mix test --warnings-as-errors
 mix hex.build
 ```
 
-Compare the three checksums with the GitHub release digests and commit
+Compare all six checksums with the GitHub release digests and commit
 `checksum-Elixir.ElixirResvg.Native.exs`. Verify a clean install from the
 package before publishing to Hex. Keep the published native archives unchanged.
